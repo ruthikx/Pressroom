@@ -14,31 +14,48 @@ GROQ_MODEL: str = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
 GROQ_TEMPERATURE: float = float(os.getenv("GROQ_TEMPERATURE", "0.3"))
 
 MAX_REVISIONS: int = int(os.getenv("MAX_REVISIONS", "2"))
+MAX_RESEARCH_ATTEMPTS: int = int(os.getenv("MAX_RESEARCH_ATTEMPTS", "2"))
 MIN_REVIEW_SCORE: int = int(os.getenv("MIN_REVIEW_SCORE", "7"))
 MIN_ARTICLES: int = int(os.getenv("NEWSLETTER_MIN_ARTICLES", "5"))
 MAX_ARTICLES: int = int(os.getenv("NEWSLETTER_MAX_ARTICLES", "7"))
 
 SIMULATED_SUBSCRIBER_COUNT: int = int(os.getenv("SIMULATED_SUBSCRIBER_COUNT", "1250"))
 NEWSLETTER_SENDER: str = os.getenv(
-    "NEWSLETTER_SENDER", "AI Agent Weekly <digest@example.com>"
+    "NEWSLETTER_SENDER", "The Pressroom <digest@example.com>"
 ).strip()
 
 OUTPUT_DIR: Path = BASE_DIR / "output"
 TEMPLATES_DIR: Path = BASE_DIR / "templates"
 
+# Default example goal only — the agent supports any topic dynamically.
 DEFAULT_GOAL: str = (
     "Create a weekly newsletter on latest AI agent news and send it to our subscribers."
 )
 
-# Curated, reliable RSS feeds covering AI & AI agents
-DEFAULT_RSS_FEEDS: list[dict[str, str]] = [
-    {"name": "TechCrunch AI", "url": "https://techcrunch.com/category/artificial-intelligence/feed/"},
-    {"name": "The Verge AI", "url": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"},
-    {"name": "MIT Technology Review AI", "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed"},
-    {"name": "VentureBeat AI", "url": "https://venturebeat.com/category/ai/feed/"},
-    {"name": "Simon Willison", "url": "https://simonwillison.net/atom/everything/"},
-    {"name": "Hugging Face Blog", "url": "https://huggingface.co/blog/feed.xml"},
-    {"name": "LangChain Blog", "url": "https://blog.langchain.dev/rss/"},
+# Public, topic-agnostic search engines used by search_news.
+# Hacker News is only queried for tech-adjacent domains; Google News RSS and DuckDuckGo work for any topic.
+TECH_DOMAINS: tuple[str, ...] = (
+    "ai",
+    "artificial intelligence",
+    "technology",
+    "tech",
+    "software",
+    "programming",
+    "developer",
+    "cybersecurity",
+    "security",
+    "cloud",
+    "data",
+    "science",
+    "startups",
+    "robotics",
+    "hardware",
+)
+
+SOURCE_PROVIDERS: list[str] = [
+    "Google News RSS (dynamic per-query)",
+    "DuckDuckGo News (dynamic per-query)",
+    "Hacker News Algolia API (tech/AI/security topics only)",
 ]
 
 

@@ -271,7 +271,13 @@
                       <path d="M21 12a9 9 0 0 1-15.5 6.3L3 16" stroke-linecap="round" stroke-linejoin="round" />
                     </svg>
                     @if (loopBackActive()) {
-                      <span>Critique looping back to Write &middot; pass #{{ loopCount() }}</span>
+                      <span>
+                        {{
+                          loopKind() === 'reresearch'
+                            ? 'Off-topic or insufficient sources — re-researching · pass #' + loopCount()
+                            : 'Critique looping back to Write · pass #' + loopCount()
+                        }}
+                      </span>
                     } @else {
                       <span>Self-critique improved draft ({{ loopCount() }} {{ loopCount() === 1 ? 'loop' : 'loops' }})</span>
                     }
@@ -404,12 +410,14 @@
                   <!-- Editorial Issue Layout matching the reference -->
                   <article class="edition-sheet" [class.is-drafting]="running() && !hasGeneratedContent()">
                     <div class="edition-kicker-row">
-                      <span class="edition-kicker">WEEKLY BRIEFING</span>
+                      <span class="edition-kicker">
+                        {{ liveState()?.draft?.kicker || ((liveState()?.plan?.timeframe || 'WEEKLY') + ' BRIEFING').toUpperCase() }}
+                      </span>
                       <span class="edition-number">{{ currentIssueLabel() }}</span>
                     </div>
 
                     <h2 class="edition-masthead">
-                      {{ liveState()?.draft?.title || 'AI Agents Weekly' }}
+                      {{ liveState()?.draft?.title || liveState()?.plan?.topic || 'AI Agents Weekly' }}
                     </h2>
 
                     <div class="edition-rule"></div>
@@ -513,9 +521,24 @@
                     <div class="critique-top">
                       <div class="score-big">{{ c.score }}<span>/10</span></div>
                       <span class="wf-pill" [class.done]="c.passed" [class.paused]="!c.passed">
-                        {{ c.passed ? 'Passed review' : 'Needs revision' }}
+                        {{
+                          c.needs_reresearch
+                            ? 'Re-research triggered'
+                            : c.passed
+                              ? 'Passed review'
+                              : 'Needs revision'
+                        }}
                       </span>
                     </div>
+
+                    @if (c.topic_relevance_score != null) {
+                      <div class="score-breakdown">
+                        <div><span>Topic relevance</span><strong>{{ c.topic_relevance_score }}/10</strong></div>
+                        <div><span>Freshness</span><strong>{{ c.freshness_score ?? '—' }}/10</strong></div>
+                        <div><span>Grounding</span><strong>{{ c.factual_grounding_score ?? '—' }}/10</strong></div>
+                        <div><span>Audience fit</span><strong>{{ c.audience_fit_score ?? '—' }}/10</strong></div>
+                      </div>
+                    }
 
                     @if (c.strengths.length) {
                       <h4>Strengths</h4>
@@ -609,7 +632,7 @@
             <div><dt>Sender</dt><dd>{{ health()?.sender || 'AI Agent Weekly' }}</dd></div>
             <div><dt>Subscribers</dt><dd class="mono">{{ (health()?.subscriber_count ?? 1250).toLocaleString() }}</dd></div>
             <div><dt>Output folder</dt><dd class="mono">output/</dd></div>
-            <div><dt>RSS sources</dt><dd class="mono">{{ health()?.rss_feed_count ?? 0 }} feeds</dd></div>
+            <div><dt>Search sources</dt><dd class="mono">{{ health()?.rss_feed_count ?? 0 }} providers</dd></div>
           </dl>
           @if (health()?.rss_feeds?.length) {
             <div class="feed-pills">

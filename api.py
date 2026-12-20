@@ -74,8 +74,9 @@ def health() -> dict[str, Any]:
         "min_review_score": config.MIN_REVIEW_SCORE,
         "min_articles": config.MIN_ARTICLES,
         "max_articles": config.MAX_ARTICLES,
-        "rss_feed_count": len(config.DEFAULT_RSS_FEEDS),
-        "rss_feeds": [f["name"] for f in config.DEFAULT_RSS_FEEDS],
+        "rss_feed_count": len(config.SOURCE_PROVIDERS),
+        "rss_feeds": config.SOURCE_PROVIDERS,
+        "max_research_attempts": config.MAX_RESEARCH_ATTEMPTS,
         "default_goal": config.DEFAULT_GOAL,
         "default_max_revisions": config.MAX_REVISIONS,
     }

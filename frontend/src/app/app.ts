@@ -100,6 +100,7 @@ export class App implements OnInit, OnDestroy {
   );
   protected readonly nodeBadges = signal<Partial<Record<PipelineNodeId, string>>>({});
   protected readonly loopBackActive = signal(false);
+  protected readonly loopKind = signal<'' | 'reresearch' | 'rewrite'>('');
   protected readonly loopCount = signal(0);
 
   // Issue number derived from real saved editions
@@ -110,12 +111,16 @@ export class App implements OnInit, OnDestroy {
 
   protected readonly workflowBadge = computed(() => {
     if (this.running()) {
-      return this.loopBackActive() ? 'Revising…' : 'Running…';
+      if (this.loopBackActive()) {
+        return this.loopKind() === 'reresearch' ? 'Re-researching…' : 'Revising…';
+      }
+      return 'Running…';
     }
     if (this.awaitingApproval()) return 'Awaiting review';
     const status = this.liveState()?.status;
     if (status === 'sent') return 'Complete';
     if (status === 'cancelled') return 'Cancelled';
+    if (status === 'insufficient_articles' || status === 'research_empty') return 'Needs sources';
     return 'Ready';
   });
 
@@ -124,7 +129,7 @@ export class App implements OnInit, OnDestroy {
     if (this.awaitingApproval()) return 'paused';
     const status = this.liveState()?.status;
     if (status === 'sent') return 'done';
-    if (status === 'cancelled') return 'cancelled';
+    if (status === 'cancelled' || status === 'insufficient_articles' || status === 'research_empty') return 'cancelled';
     return 'ready';
   });
 
@@ -277,6 +282,7 @@ export class App implements OnInit, OnDestroy {
     this.liveTrace.set([]);
     this.nodeBadges.set({});
     this.loopBackActive.set(false);
+    this.loopKind.set('');
     this.loopCount.set(0);
     this.nodeStatuses.set(this.initialNodeStatuses(this.mode()));
     this.activeNode.set('plan');
@@ -298,7 +304,14 @@ export class App implements OnInit, OnDestroy {
             }
           },
           onStep: (ev) =>
-            this.handleStepEvent(ev.node, ev.next_node, ev.loop_back, ev.badge, ev.state),
+            this.handleStepEvent(
+              ev.node,
+              ev.next_node,
+              ev.loop_back,
+              ev.loop_kind || '',
+              ev.badge,
+              ev.state,
+            ),
           onComplete: (res) => this.handleCompleteEvent(res),
           onError: (message) => {
             this.error.set(message);
@@ -345,6 +358,7 @@ export class App implements OnInit, OnDestroy {
       this.setNodeStatus('review', 'idle');
       this.activeNode.set('write');
       this.loopBackActive.set(true);
+      this.loopKind.set('rewrite');
       this.loopCount.update((n) => n + 1);
     } else if (decision === 'approve') {
       this.setNodeStatus('human_review', 'done');
@@ -366,7 +380,14 @@ export class App implements OnInit, OnDestroy {
         note,
         {
           onStep: (ev) =>
-            this.handleStepEvent(ev.node, ev.next_node, ev.loop_back, ev.badge, ev.state),
+            this.handleStepEvent(
+              ev.node,
+              ev.next_node,
+              ev.loop_back,
+              ev.loop_kind || '',
+              ev.badge,
+              ev.state,
+            ),
           onComplete: (res) => this.handleCompleteEvent(res),
           onError: (message) => {
             this.error.set(message);
@@ -406,6 +427,7 @@ export class App implements OnInit, OnDestroy {
     this.nodeStatuses.set(this.initialNodeStatuses(this.mode()));
     this.nodeBadges.set({});
     this.loopBackActive.set(false);
+    this.loopKind.set('');
     this.loopCount.set(0);
     this.previewTab.set('preview');
   }
@@ -455,33 +477,34 @@ export class App implements OnInit, OnDestroy {
     node: PipelineNodeId,
     nextNode: PipelineNodeId | null,
     loopBack: boolean,
+    loopKind: '' | 'reresearch' | 'rewrite',
     badge: string,
     state: AgentState,
   ): void {
     this.liveState.set(state);
     this.liveTrace.set(state.trace ?? []);
     this.setNodeStatus(node, 'done');
-
-    // Tailor badge copy to match the crisp editorial style
-    let displayBadge = badge;
-    if (node === 'research') {
-      const count = (state.raw_articles ?? []).length;
-      displayBadge = `${count} sources`;
-    } else if (node === 'review') {
-      const passes = Math.max(1, (state.revision_count ?? 0) + 1);
-      const score = state.critique?.score;
-      displayBadge = score != null ? `${score}/10 · ${passes} ${passes === 1 ? 'pass' : 'passes'}` : `${passes} passes`;
-    } else if (node === 'send') {
-      displayBadge = 'Saved locally';
-    }
-    this.setNodeBadge(node, displayBadge);
+    this.setNodeBadge(node, badge);
 
     if (node === 'review' && nextNode === 'send' && this.mode() === 'autonomous') {
       this.setNodeStatus('human_review', 'skipped');
     }
 
+    if (loopBack && nextNode === 'research') {
+      this.loopBackActive.set(true);
+      this.loopKind.set('reresearch');
+      this.loopCount.update((c) => c + 1);
+      this.setNodeStatus('research', 'revising');
+      this.setNodeStatus('summarize', 'idle');
+      this.setNodeStatus('write', 'idle');
+      this.setNodeStatus('review', 'idle');
+      this.activeNode.set('research');
+      return;
+    }
+
     if (loopBack && nextNode === 'write') {
       this.loopBackActive.set(true);
+      this.loopKind.set('rewrite');
       this.loopCount.update((c) => c + 1);
       this.setNodeStatus('write', 'revising');
       this.activeNode.set('write');
@@ -492,6 +515,13 @@ export class App implements OnInit, OnDestroy {
       this.loopBackActive.set(false);
       this.setNodeStatus('review', 'active');
       this.activeNode.set('review');
+      return;
+    }
+
+    if (node === 'research' && nextNode === 'summarize') {
+      this.loopBackActive.set(false);
+      this.setNodeStatus('summarize', 'active');
+      this.activeNode.set('summarize');
       return;
     }
 
@@ -522,6 +552,15 @@ export class App implements OnInit, OnDestroy {
       this.activeNode.set('human_review');
     } else if (res.state.status === 'cancelled') {
       this.activeNode.set(null);
+    } else if (
+      res.state.status === 'insufficient_articles' ||
+      res.state.status === 'research_empty'
+    ) {
+      this.activeNode.set(null);
+      const topic = res.state.plan?.topic || this.goal();
+      this.error.set(
+        `Could not find enough relevant recent articles for "${topic}". No unrelated fallback articles were substituted.`,
+      );
     } else {
       this.activeNode.set(null);
       this.setNodeBadge('send', 'Saved locally');

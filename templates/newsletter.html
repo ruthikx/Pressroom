@@ -19,7 +19,7 @@
           <tr>
             <td style="background:linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); padding:32px 36px; color:#ffffff;">
               <p style="margin:0 0 8px 0; font-size:12px; letter-spacing:1.4px; text-transform:uppercase; color:#93c5fd; font-weight:600;">
-                Weekly AI Agent Briefing &bull; {{ issue_date }}
+                {{ draft.kicker or 'Weekly Briefing' }} &bull; {{ issue_date }}
               </p>
               <h1 style="margin:0; font-size:28px; line-height:1.25; font-weight:700; color:#ffffff;">
                 {{ draft.title }}
@@ -43,7 +43,7 @@
           <tr>
             <td style="padding:12px 36px 6px 36px;">
               <h2 style="margin:0; font-size:13px; letter-spacing:1.2px; text-transform:uppercase; color:#1d4ed8; font-weight:700; border-bottom:2px solid #dbeafe; padding-bottom:8px;">
-                Top {{ articles|length }} Stories This Week
+                Top {{ articles|length }} Stories
               </h2>
             </td>
           </tr>

@@ -66,6 +66,7 @@ export interface ToolCall {
 }
 
 export interface NewsletterDraft {
+  kicker?: string;
   subject: string;
   preheader: string;
   title: string;
@@ -85,7 +86,14 @@ export interface ArticleSummary {
 
 export interface CritiqueResult {
   score: number;
+  topic_relevance_score?: number;
+  freshness_score?: number;
+  factual_grounding_score?: number;
+  audience_fit_score?: number;
   passed: boolean;
+  needs_reresearch?: boolean;
+  irrelevant_article_titles?: string[];
+  suggested_queries?: string[];
   strengths: string[];
   issues: string[];
   revision_instructions: string;
@@ -104,13 +112,27 @@ export interface DeliveryLog {
   log_file: string;
 }
 
+export interface AgentPlan {
+  topic?: string;
+  domain?: string;
+  target_audience?: string;
+  tone?: string;
+  timeframe?: string;
+  days_window?: number;
+  search_queries?: string[];
+}
+
 export interface AgentState {
   goal?: string;
   mode?: 'autonomous' | 'hitl';
   status?: string;
+  error?: string;
+  plan?: AgentPlan;
   revision_count?: number;
+  research_attempts?: number;
   raw_articles?: Record<string, unknown>[];
   summarized_articles?: ArticleSummary[];
+  rejected_articles?: { title: string; url: string; reason: string }[];
   draft?: NewsletterDraft;
   html_content?: string;
   markdown_content?: string;
@@ -137,6 +159,7 @@ export interface StreamStepEvent {
   node: PipelineNodeId;
   next_node: PipelineNodeId | null;
   loop_back: boolean;
+  loop_kind?: '' | 'reresearch' | 'rewrite';
   badge: string;
   latest_trace: TraceEvent | null;
   state: AgentState;
