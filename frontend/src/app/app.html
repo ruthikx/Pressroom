@@ -1,0 +1,625 @@
+<div class="app-shell">
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button type="button" class="brand" (click)="switchNav('workspace')">
+        <svg class="brand-mark" viewBox="0 0 36 28" fill="none" aria-hidden="true">
+          <path
+            d="M32 4H10.5C6.91 4 4 6.91 4 10.5v7C4 21.09 6.91 24 10.5 24H32"
+            stroke="#e04d10"
+            stroke-width="3.2"
+            stroke-linecap="round"
+          />
+          <path
+            d="M32 10H12c-1.66 0-3 1.34-3 3v2c0 1.66 1.34 3 3 3h20"
+            stroke="#e04d10"
+            stroke-width="2.6"
+            stroke-linecap="round"
+          />
+          <line x1="12" y1="14" x2="31" y2="14" stroke="#e04d10" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        <span class="brand-name">The Pressroom</span>
+      </button>
+
+      <nav class="main-nav" aria-label="Primary">
+        <button
+          type="button"
+          [class.active]="navView() === 'workspace'"
+          (click)="switchNav('workspace')"
+        >
+          Workspace
+        </button>
+        <button
+          type="button"
+          [class.active]="navView() === 'editions'"
+          (click)="switchNav('editions')"
+        >
+          Editions
+          @if (editions().length) {
+            <span class="nav-count">{{ editions().length }}</span>
+          }
+        </button>
+        <button
+          type="button"
+          [class.active]="navView() === 'settings'"
+          (click)="switchNav('settings')"
+        >
+          Settings
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <div
+          class="agent-status"
+          [class.online]="health()?.groq_configured && !backendOffline()"
+          [class.offline]="backendOffline() || !health()?.groq_configured"
+          [title]="health()?.model ? 'Groq: ' + health()?.model : 'Backend connection status'"
+        >
+          <span class="status-dot"></span>
+          @if (backendOffline()) {
+            <span>API offline</span>
+          } @else if (health()?.groq_configured) {
+            <span>Agent online</span>
+          } @else {
+            <span>Key missing</span>
+          }
+        </div>
+        <span class="topbar-divider"></span>
+        <div class="avatar" title="Editorial Desk">RM</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- ==================== WORKSPACE VIEW ==================== -->
+    @if (navView() === 'workspace') {
+      <div class="page-head">
+        <h1 class="page-title">New edition</h1>
+        <span class="page-date">{{ todayLabel }}</span>
+      </div>
+
+      @if (error()) {
+        <div class="error-banner">
+          <span>{{ error() }}</span>
+          <button type="button" (click)="error.set('')" aria-label="Dismiss">&times;</button>
+        </div>
+      }
+
+      <div class="workspace-grid">
+        <!-- LEFT COLUMN -->
+        <div class="left-col">
+          <!-- Card 1: Editorial Brief -->
+          <section class="card brief-card">
+            <div class="card-head">
+              <div class="card-title-row">
+                <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 20h9" stroke-linecap="round" />
+                  <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" stroke-linejoin="round" />
+                </svg>
+                <h2>Editorial brief</h2>
+              </div>
+              <button type="button" class="reset-btn" (click)="reset()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M3 3v5h5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>Reset</span>
+              </button>
+            </div>
+
+            <textarea
+              class="brief-textarea"
+              rows="3"
+              [disabled]="running()"
+              [ngModel]="goal()"
+              (ngModelChange)="goal.set($event)"
+              placeholder="Write a weekly roundup of the latest AI agent news for developers."
+            ></textarea>
+
+            <div class="form-row">
+              <span class="form-label">Topic suggestions</span>
+              <div class="chip-group">
+                @for (preset of presets; track preset.label) {
+                  <button
+                    type="button"
+                    class="topic-chip"
+                    [class.active]="goal() === preset.prompt"
+                    [disabled]="running()"
+                    (click)="applyPreset(preset.prompt)"
+                  >
+                    {{ preset.label }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="form-row">
+              <span class="form-label">Execution mode</span>
+              <div class="mode-switch" role="group" aria-label="Execution mode">
+                <button
+                  type="button"
+                  [class.active]="mode() === 'autonomous'"
+                  [disabled]="running()"
+                  (click)="setMode('autonomous')"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" stroke-linejoin="round" />
+                    <path d="M19 17l.7 1.8L21.5 19.5l-1.8.7L19 22l-.7-1.8-1.8-.7 1.8-.7L19 17Z" stroke-linejoin="round" />
+                  </svg>
+                  <span>Autonomous</span>
+                </button>
+                <button
+                  type="button"
+                  [class.active]="mode() === 'hitl'"
+                  [disabled]="running()"
+                  (click)="setMode('hitl')"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 20c1.6-3.8 14.4-3.8 16 0" stroke-linecap="round" />
+                  </svg>
+                  <span>Human review</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <span class="form-label">Self-critique passes</span>
+              <div class="pass-group">
+                @for (opt of revisionOptions; track opt) {
+                  <button
+                    type="button"
+                    class="pass-btn"
+                    [class.active]="maxRevisions() === opt"
+                    [disabled]="running()"
+                    (click)="maxRevisions.set(opt)"
+                  >
+                    {{ opt }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="run-btn"
+              [disabled]="running() || backendOffline() || !health()?.groq_configured"
+              (click)="runAgent()"
+            >
+              @if (running()) {
+                <span class="btn-spinner"></span>
+                <span>Running agent &middot; {{ formattedElapsed() }}</span>
+              } @else {
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="6 4 20 12 6 20 6 4" />
+                </svg>
+                <span>Run agent</span>
+              }
+            </button>
+          </section>
+
+          <!-- Card 2: Agent Workflow (Live Animated Pipeline) -->
+          <section class="card workflow-card" [class.is-running]="running()">
+            <div class="card-head workflow-head">
+              <div class="card-title-row">
+                <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 3l9 5-9 5-9-5 9-5Z" stroke-linejoin="round" />
+                  <path d="M3 13l9 5 9-5" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M3 17.5l9 5 9-5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <h2>Agent workflow</h2>
+              </div>
+
+              <span class="wf-pill" [ngClass]="workflowBadgeKind()">
+                @if (workflowBadgeKind() === 'done') {
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8">
+                    <path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                } @else if (workflowBadgeKind() === 'running') {
+                  <span class="pill-pulse"></span>
+                }
+                <span>{{ workflowBadge() }}</span>
+              </span>
+            </div>
+
+            <ol class="workflow-list">
+              @for (step of pipelineSteps; track step.id; let last = $last) {
+                <li
+                  class="wf-step"
+                  [ngClass]="nodeStatus(step.id)"
+                  [class.loop-active]="step.id === 'review' && loopBackActive()"
+                >
+                  <div class="wf-node-col">
+                    <div class="wf-circle">
+                      @if (nodeStatus(step.id) === 'done') {
+                        <svg class="wf-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                          <path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                      } @else if (nodeStatus(step.id) === 'skipped') {
+                        <span class="wf-dash"></span>
+                      } @else if (nodeStatus(step.id) === 'active' || nodeStatus(step.id) === 'revising') {
+                        <span class="wf-active-core"></span>
+                        <span class="wf-halo"></span>
+                      } @else if (nodeStatus(step.id) === 'paused') {
+                        <span class="wf-pause-bars"></span>
+                      } @else {
+                        <span class="wf-idle-dot"></span>
+                      }
+                    </div>
+                    @if (!last) {
+                      <div class="wf-rail" [class.filled]="nodeStatus(step.id) === 'done'" [class.flowing]="nodeStatus(step.id) === 'active' || nodeStatus(step.id) === 'revising'"></div>
+                    }
+                  </div>
+
+                  <div class="wf-content">
+                    <span class="wf-label">{{ step.label }}</span>
+                    <span class="wf-desc" [class.italic]="step.id === 'human_review' && nodeStatus(step.id) === 'skipped'">
+                      {{ stepSubtitle(step) }}
+                    </span>
+                    <span class="wf-badge" [class.live]="nodeStatus(step.id) === 'active' || nodeStatus(step.id) === 'revising'">
+                      {{ nodeBadge(step.id) }}
+                    </span>
+                  </div>
+                </li>
+
+                <!-- Animated Self-Critique Loopback indicator right below Critique -->
+                @if (step.id === 'review' && (loopBackActive() || loopCount() > 0)) {
+                  <li class="wf-loop-banner" [class.active]="loopBackActive()">
+                    <svg class="loop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <path d="M3 12a9 9 0 0 1 15.5-6.3L21 8" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M21 3v5h-5" stroke-linecap="round" stroke-linejoin="round" />
+                      <path d="M21 12a9 9 0 0 1-15.5 6.3L3 16" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    @if (loopBackActive()) {
+                      <span>Critique looping back to Write &middot; pass #{{ loopCount() }}</span>
+                    } @else {
+                      <span>Self-critique improved draft ({{ loopCount() }} {{ loopCount() === 1 ? 'loop' : 'loops' }})</span>
+                    }
+                  </li>
+                }
+              }
+            </ol>
+
+            <!-- Inline Human Review Gate Controls -->
+            @if (awaitingApproval()) {
+              <div class="hitl-drawer">
+                <div class="hitl-drawer-title">
+                  <span>Editor approval required</span>
+                  @if (liveState()?.critique; as c) {
+                    <span class="hitl-score">{{ c.score }}/10</span>
+                  }
+                </div>
+                <textarea
+                  rows="2"
+                  [ngModel]="feedback()"
+                  (ngModelChange)="feedback.set($event)"
+                  placeholder="Optional feedback if sending back for revision..."
+                ></textarea>
+                <div class="hitl-btns">
+                  <button type="button" class="run-btn compact" (click)="resume('approve')">
+                    Approve &amp; dispatch
+                  </button>
+                  <button type="button" class="btn-outline" (click)="resume('revise')">
+                    Revise
+                  </button>
+                  <button type="button" class="btn-cancel" (click)="resume('cancel')">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            }
+          </section>
+        </div>
+
+        <!-- RIGHT COLUMN: Editorial Preview Card -->
+        <section class="card preview-card">
+          <div class="preview-toolbar">
+            <div class="preview-tabs">
+              <button
+                type="button"
+                [class.active]="previewTab() === 'preview'"
+                (click)="previewTab.set('preview')"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <span>Preview</span>
+              </button>
+              <button
+                type="button"
+                [class.active]="previewTab() === 'markdown'"
+                (click)="previewTab.set('markdown')"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <path d="M7 15V9l2.5 3L12 9v6M17 9v6m0 0-2-2m2 2 2-2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>Markdown</span>
+              </button>
+              @if (liveState()?.critique) {
+                <button
+                  type="button"
+                  [class.active]="previewTab() === 'critique'"
+                  (click)="previewTab.set('critique')"
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 3l1.9 5.5h5.8l-4.7 3.4 1.8 5.5L12 14l-4.8 3.4 1.8-5.5L4.3 8.5h5.8Z" stroke-linejoin="round" />
+                  </svg>
+                  <span>Critique</span>
+                </button>
+              }
+            </div>
+
+            <div class="preview-actions">
+              <button
+                type="button"
+                class="icon-btn"
+                [disabled]="!liveState()?.html_content && !liveState()?.markdown_content"
+                [title]="copied() ? 'Copied!' : 'Copy content'"
+                (click)="copyCurrent()"
+              >
+                @if (copied()) {
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22a059" stroke-width="2.5">
+                    <path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                } @else {
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                    <rect x="9" y="9" width="11" height="11" rx="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                }
+              </button>
+              <button
+                type="button"
+                class="icon-btn"
+                [disabled]="!liveState()?.html_content && !liveState()?.markdown_content"
+                title="Download"
+                (click)="downloadCurrent()"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                  <path d="M12 3v12m0 0-4-4m4 4 4-4M4 19h16" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="preview-body">
+            @switch (previewTab()) {
+              @case ('preview') {
+                @if (rawHtmlMode() && liveState()?.html_content) {
+                  <div class="raw-toggle-row">
+                    <span>Showing exported email HTML</span>
+                    <button type="button" class="link-btn" (click)="rawHtmlMode.set(false)">
+                      Back to editorial view
+                    </button>
+                  </div>
+                  <iframe
+                    class="email-iframe"
+                    title="Exported Newsletter HTML"
+                    sandbox="allow-same-origin"
+                    [attr.srcdoc]="liveState()?.html_content"
+                  ></iframe>
+                } @else {
+                  <!-- Editorial Issue Layout matching the reference -->
+                  <article class="edition-sheet" [class.is-drafting]="running() && !hasGeneratedContent()">
+                    <div class="edition-kicker-row">
+                      <span class="edition-kicker">WEEKLY BRIEFING</span>
+                      <span class="edition-number">{{ currentIssueLabel() }}</span>
+                    </div>
+
+                    <h2 class="edition-masthead">
+                      {{ liveState()?.draft?.title || 'AI Agents Weekly' }}
+                    </h2>
+
+                    <div class="edition-rule"></div>
+
+                    <div class="hero-frame">
+                      <img
+                        src="/pressroom-hero.svg"
+                        alt="Illustration of a mechanical hand writing on a broadsheet with a fountain pen"
+                      />
+                    </div>
+
+                    @if (featuredStory(); as feat) {
+                      <div class="story-block feature">
+                        <span class="story-kicker">01 / FEATURE</span>
+                        <h3>{{ feat.title }}</h3>
+                        <p>{{ feat.summary }}</p>
+                        <a class="story-link" [href]="feat.url" target="_blank" rel="noopener noreferrer">
+                          Read story &#8599;
+                        </a>
+                      </div>
+
+                      @for (story of secondaryStories(); track story.url; let idx = $index) {
+                        <div class="story-divider"></div>
+                        <div class="story-block">
+                          <span class="story-kicker subtle">
+                            {{ (idx + 2).toString().padStart(2, '0') }} / {{ story.source.toUpperCase() }}
+                          </span>
+                          <h3>{{ story.title }}</h3>
+                          <p>{{ story.summary }}</p>
+                          @if (story.why_it_matters) {
+                            <p class="why-note"><strong>Why it matters:</strong> {{ story.why_it_matters }}</p>
+                          }
+                          <a class="story-link" [href]="story.url" target="_blank" rel="noopener noreferrer">
+                            Read story &#8599;
+                          </a>
+                        </div>
+                      }
+
+                      @if (liveState()?.draft?.trend_synthesis; as bigPic) {
+                        <div class="big-picture">
+                          <span class="edition-kicker">THE BIG PICTURE</span>
+                          <p>{{ bigPic }}</p>
+                        </div>
+                      }
+
+                      @if (liveState()?.html_content) {
+                        <div class="preview-footer-bar">
+                          <span class="footer-note">
+                            @if (liveState()?.delivery; as d) {
+                              Dispatched to {{ d.recipient_count.toLocaleString() }} simulated subscribers
+                            } @else {
+                              Generated HTML &amp; Markdown ready
+                            }
+                          </span>
+                          <button type="button" class="link-btn" (click)="rawHtmlMode.set(true)">
+                            Inspect email HTML &#8599;
+                          </button>
+                        </div>
+                      }
+                    } @else if (running()) {
+                      <div class="skeleton-wrap">
+                        <div class="sk-line short"></div>
+                        <div class="sk-line title"></div>
+                        <div class="sk-line body"></div>
+                        <div class="sk-line body narrow"></div>
+                      </div>
+                    } @else {
+                      <div class="story-block feature">
+                        <span class="story-kicker">01 / FEATURE</span>
+                        <h3>When agents start working together</h3>
+                        <p>
+                          AI agents are moving beyond single-task helpers into coordinated teams, sharing context, dividing work, and delivering more complex results.
+                        </p>
+                        <span class="story-link muted">Sample preview &middot; click Run agent &#8599;</span>
+                      </div>
+
+                      <div class="story-divider"></div>
+
+                      <div class="story-block">
+                        <h3>A new toolkit for coding agents</h3>
+                        <p>
+                          A fresh wave of tools is making it easier to build, evaluate, and deploy coding agents in real-world workflows, from better sandboxing to built-in team collaboration.
+                        </p>
+                      </div>
+                    }
+                  </article>
+                }
+              }
+
+              @case ('markdown') {
+                @if (liveState()?.markdown_content) {
+                  <pre class="md-sheet">{{ liveState()?.markdown_content }}</pre>
+                } @else {
+                  <div class="empty-tab">Markdown output will appear here once the Write step finishes.</div>
+                }
+              }
+
+              @case ('critique') {
+                @if (liveState()?.critique; as c) {
+                  <div class="critique-sheet">
+                    <div class="critique-top">
+                      <div class="score-big">{{ c.score }}<span>/10</span></div>
+                      <span class="wf-pill" [class.done]="c.passed" [class.paused]="!c.passed">
+                        {{ c.passed ? 'Passed review' : 'Needs revision' }}
+                      </span>
+                    </div>
+
+                    @if (c.strengths.length) {
+                      <h4>Strengths</h4>
+                      <ul>
+                        @for (item of c.strengths; track $index) {
+                          <li>{{ item }}</li>
+                        }
+                      </ul>
+                    }
+
+                    @if (c.issues.length) {
+                      <h4>Issues flagged</h4>
+                      <ul>
+                        @for (item of c.issues; track $index) {
+                          <li>{{ item }}</li>
+                        }
+                      </ul>
+                    }
+
+                    @if (c.revision_instructions) {
+                      <div class="critique-note">
+                        <span class="edition-kicker">REVISION NOTES</span>
+                        <p>{{ c.revision_instructions }}</p>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="empty-tab">Critique feedback will appear after the Critique node completes.</div>
+                }
+              }
+            }
+          </div>
+        </section>
+      </div>
+    }
+
+    <!-- ==================== EDITIONS ARCHIVE VIEW ==================== -->
+    @if (navView() === 'editions') {
+      <div class="page-head">
+        <h1 class="page-title">Editions</h1>
+        <span class="page-date">{{ editions().length }} saved locally</span>
+      </div>
+
+      <section class="card archive-card">
+        @if (editionsLoading()) {
+          <div class="empty-tab">Loading saved editions&hellip;</div>
+        } @else if (editions().length === 0) {
+          <div class="empty-tab">No editions saved yet. Run the agent from the Workspace tab to publish your first issue.</div>
+        } @else {
+          <div class="archive-list">
+            @for (ed of editions(); track ed.id) {
+              <button type="button" class="archive-row" (click)="openSavedEdition(ed)">
+                <div class="archive-issue">ISSUE {{ ed.issue_number.toString().padStart(3, '0') }}</div>
+                <div class="archive-main">
+                  <strong>{{ ed.subject }}</strong>
+                  <span>{{ ed.preheader || 'Simulated dispatch saved to output/' }}</span>
+                </div>
+                <div class="archive-meta">
+                  <span>{{ formatDateShort(ed.sent_at) }}</span>
+                  <span class="archive-open">Open &#8599;</span>
+                </div>
+              </button>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ==================== SETTINGS VIEW ==================== -->
+    @if (navView() === 'settings') {
+      <div class="page-head">
+        <h1 class="page-title">Settings</h1>
+        <span class="page-date">Read-only from .env &amp; config.py</span>
+      </div>
+
+      <div class="settings-grid">
+        <section class="card settings-card">
+          <h2 class="settings-heading">LLM &amp; Pipeline</h2>
+          <dl class="kv-list">
+            <div><dt>Provider</dt><dd>Groq API</dd></div>
+            <div><dt>Model</dt><dd class="mono">{{ health()?.model || 'Not loaded' }}</dd></div>
+            <div><dt>Temperature</dt><dd class="mono">{{ health()?.temperature ?? 0.3 }}</dd></div>
+            <div><dt>Min review score</dt><dd class="mono">{{ health()?.min_review_score ?? 7 }}/10</dd></div>
+            <div><dt>Articles per issue</dt><dd class="mono">{{ health()?.min_articles ?? 5 }}–{{ health()?.max_articles ?? 7 }}</dd></div>
+          </dl>
+        </section>
+
+        <section class="card settings-card">
+          <h2 class="settings-heading">Simulated Delivery</h2>
+          <dl class="kv-list">
+            <div><dt>Sender</dt><dd>{{ health()?.sender || 'AI Agent Weekly' }}</dd></div>
+            <div><dt>Subscribers</dt><dd class="mono">{{ (health()?.subscriber_count ?? 1250).toLocaleString() }}</dd></div>
+            <div><dt>Output folder</dt><dd class="mono">output/</dd></div>
+            <div><dt>RSS sources</dt><dd class="mono">{{ health()?.rss_feed_count ?? 0 }} feeds</dd></div>
+          </dl>
+          @if (health()?.rss_feeds?.length) {
+            <div class="feed-pills">
+              @for (feed of health()?.rss_feeds ?? []; track feed) {
+                <span class="topic-chip static">{{ feed }}</span>
+              }
+            </div>
+          }
+        </section>
+      </div>
+    }
+  </main>
+</div>
